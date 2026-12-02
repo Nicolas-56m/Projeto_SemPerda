@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Produtos Cadastrados</title>
+
+    <link rel="stylesheet" href="../css/listarProdutos.css">
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header class="cabecalho">
+
+            <div>
+                <h1>Produtos Cadastrados</h1>
+
+                <p class="subtitulo">
+                    Visualize e gerencie seus produtos.
+                </p>
+            </div>
+
+            <button type="button" class="botao-voltar"
+                onclick="window.location.href='produtos.html'">
+                Voltar ao Cadastro
+            </button>
+
+        </header>
+
+        <div class="barra-pesquisa">
+
+            <input
+                type="text"
+                id="pesquisaProduto"
+                placeholder="Pesquisar por código ou descrição..."
+            >
+
+        </div>
+
+        <!-- Formulário de edição -->
+
+        <section id="formularioEdicao" class="formulario-edicao" hidden>
+
+            <div class="titulo-edicao">
+                <div>
+                    <h2>Editar produto</h2>
+
+                    <p>Altere as informações desejadas abaixo.</p>
+                </div>
+            </div>
+
+            <form id="formEditarProduto">
+
+                <div class="campos-formulario">
+
+                    <div class="campo">
+                        <label for="editarCodigo">Código de barras</label>
+
+                        <input
+                            type="text"
+                            id="editarCodigo"
+                            readonly
+                        >
+                    </div>
+
+                    <div class="campo">
+                        <label for="editarDescricao">Descrição do produto</label>
+
+                        <input
+                            type="text"
+                            id="editarDescricao"
+                            placeholder="Nome do produto"
+                            required
+                        >
+                    </div>
+
+                    <div class="campo">
+                        <label for="editarCusto">Preço de custo (R$)</label>
+
+                        <input
+                            type="number"
+                            id="editarCusto"
+                            min="0.01"
+                            step="0.01"
+                            placeholder="0,00"
+                            required
+                        >
+                    </div>
+
+                    <div class="campo">
+                        <label for="editarVenda">Preço de venda (R$)</label>
+
+                        <input
+                            type="number"
+                            id="editarVenda"
+                            min="0.01"
+                            step="0.01"
+                            placeholder="0,00"
+                            required
+                        >
+                    </div>
+
+                    <div class="campo">
+                        <label for="editarUnidade">Unidade</label>
+
+                        <select id="editarUnidade" required>
+                            <option value="UN">UN</option>
+                            <option value="KG">KG</option>
+                            <option value="LT">LT</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="botoes-formulario">
+
+                    <button type="submit" class="botao-salvar">
+                        Salvar alterações
+                    </button>
+
+                    <button type="button" id="botaoCancelar"
+                        class="botao-cancelar">
+                        Cancelar
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <!-- Tabela de produtos -->
+
+        <div class="tabela-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Código de Barras</th>
+                        <th>Descrição</th>
+                        <th>Preço de Custo</th>
+                        <th>Preço de Venda</th>
+                        <th>Margem</th>
+                        <th>Unidade</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody id="listaProdutos">
+                    <!-- Os produtos serão inseridos pelo JavaScript -->
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <p id="totalProdutos">
+            Total de produtos: 0
+        </p>
+
+    </main>
+
+    <script src="../javascript/listarProdutos.js"></script>
+
+</body>
+</html>
