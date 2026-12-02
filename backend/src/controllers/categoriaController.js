@@ -1,18 +1,17 @@
-// Importa as funções do Model de categorias.
+// Importa as todas as funções do categoriaModel.
 const categoriaModel = require("../models/categoriaModel");
 
-// Lista todas as categorias.
+// Lista todas as categorias do categoriaModel.
 const listarCategorias = async (req, res) => {
   try {
     const categorias = await categoriaModel.listarCategorias();
 
     return res.status(200).json(categorias);
-
   } catch (erro) {
-    console.error("Erro ao listar categorias:", erro.message);
+    console.error("Erro ao listar as categorias:", erro.message);
 
     return res.status(500).json({
-      mensagem: "Erro interno ao listar categorias."
+      mensagem: "Erro interno ao listar as categorias."
     });
   }
 };
@@ -24,22 +23,23 @@ const buscarCategoriaPorId = async (req, res) => {
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({
-        mensagem: "ID da categoria inválido."
+        mensagem: " O ID da categoria está inválido!"
       });
     }
-
+ 
+    // Busca uma categoria no banco pelo id, espera o resultado e salva em categoria
     const categoria = await categoriaModel.buscarCategoriaPorId(id);
 
     if (!categoria) {
       return res.status(404).json({
-        mensagem: "Categoria não encontrada."
+        mensagem: "A Categoria desejada não foi encontrada."
       });
     }
 
     return res.status(200).json(categoria);
 
   } catch (erro) {
-    console.error("Erro ao buscar categoria:", erro.message);
+    console.error("Erro ao buscar a categoria:", erro.message);
 
     return res.status(500).json({
       mensagem: "Erro interno ao buscar categoria."
@@ -47,7 +47,7 @@ const buscarCategoriaPorId = async (req, res) => {
   }
 };
 
-// Cadastra uma nova categoria.
+// Cadastra uma nova categoria no Banco de Dados.
 const cadastrarCategoria = async (req, res) => {
   try {
     const { nome, descricao } = req.body;
@@ -93,7 +93,7 @@ const cadastrarCategoria = async (req, res) => {
   }
 };
 
-// Atualiza uma categoria existente.
+// Atualiza uma categoria já existente.
 const atualizarCategoria = async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -101,7 +101,7 @@ const atualizarCategoria = async (req, res) => {
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({
-        mensagem: "ID da categoria inválido."
+        mensagem: "O ID da categoria inválido."
       });
     }
 
@@ -152,14 +152,14 @@ const atualizarCategoria = async (req, res) => {
   }
 };
 
-// Exclui uma categoria.
+// Exclui uma categoria já existente.
 const excluirCategoria = async (req, res) => {
   try {
     const id = Number(req.params.id);
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({
-        mensagem: "ID da categoria inválido."
+        mensagem: "O ID da categoria inválido."
       });
     }
 
