@@ -1,17 +1,16 @@
-// Importamos a conexão com o MySQL.
+// Importa a conexão com o MySQL.
 const { con } = require("../config/database");
 
-// Criamos a função para listar os produtos.
+// Lista todos os produtos.
 const listarProdutos = async () => {
   const [produtos] = await con.query(
     "SELECT * FROM produto ORDER BY id_produto DESC"
   );
 
-  // Retornamos os produtos encontrados.
   return produtos;
 };
 
-// Criamos a função para cadastrar produtos.
+// Cadastra um novo produto.
 const cadastrarProduto = async (produto) => {
   const {
     id_estabelecimento,
@@ -24,7 +23,7 @@ const cadastrarProduto = async (produto) => {
     data_validade
   } = produto;
 
-  // Inserimos o produto no banco de dados.
+  // O data_cadastro é preenchido automaticamente pelo MySQL.
   const [resultado] = await con.query(
     `INSERT INTO produto
     (id_estabelecimento, id_fornecedor, id_categoria, nome, quantidade, marca, preco_original, data_validade)
@@ -41,11 +40,10 @@ const cadastrarProduto = async (produto) => {
     ]
   );
 
-  // Retornamos o resultado da inserção.
   return resultado;
 };
 
-// Criamos a função para atualizar produtos.
+// Atualiza os dados de um produto.
 const atualizarProduto = async (id, produto) => {
   const {
     id_estabelecimento,
@@ -58,7 +56,6 @@ const atualizarProduto = async (id, produto) => {
     data_validade
   } = produto;
 
-  // Atualizamos os dados do produto no banco.
   const [resultado] = await con.query(
     `UPDATE produto SET
     id_estabelecimento = ?,
@@ -83,32 +80,37 @@ const atualizarProduto = async (id, produto) => {
     ]
   );
 
-  // Verificamos se o produto existe.
-  const [produtos] = await con.query(
-    "SELECT id_produto FROM produto WHERE id_produto = ?",
-    [id]
-  );
+  // Se nenhuma linha foi alterada, verifica se o produto existe.
+  if (resultado.affectedRows === 0) {
+    const [produtos] = await con.query(
+      "SELECT id_produto FROM produto WHERE id_produto = ?",
+      [id]
+    );
 
-  // Retornamos o resultado da atualização.
+    return {
+      resultado,
+      existe: produtos.length > 0
+    };
+  }
+
+  // Se houve alteração, o produto certamente existe.
   return {
     resultado,
-    existe: produtos.length > 0
+    existe: true
   };
 };
 
-// Criamos a função para excluir produtos.
+// Exclui um produto.
 const excluirProduto = async (id) => {
-  // Excluímos o produto pelo seu ID.
   const [resultado] = await con.query(
     "DELETE FROM produto WHERE id_produto = ?",
     [id]
   );
 
-  // Retornamos o resultado da exclusão.
   return resultado;
 };
 
-// Exportamos as funções para o Controller utilizar.
+// Exporta as funções para o Controller utilizar.
 module.exports = {
   listarProdutos,
   cadastrarProduto,
