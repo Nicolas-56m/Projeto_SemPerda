@@ -1,17 +1,29 @@
-// Importa as funções do Model de usuários.
 const usuarioModel = require("../models/usuarioModel");
+const jwt = require("jsonwebtoken");
 
-// Recursos do Node.js para proteger as senhas.
-const { randomBytes, scrypt, timingSafeEqual } = require("node:crypto");
-const { promisify } = require("node:util");
-
-const scryptAsync = promisify(scrypt);
+const {
+  criptografarSenha,
+  verificarSenha
+} = require("../utils/cripto");
 
 // Valida o ID recebido pela requisição.
 const validarId = (id) => {
   const numero = Number(id);
 
   return Number.isSafeInteger(numero) && numero > 0;
+};
+
+// Verifica se o usuário autenticado é dono da conta.
+const verificarDonoDaConta = (req, res, id) => {
+  if (req.usuario.id_usuario !== Number(id)) {
+    res.status(403).json({
+      mensagem: "Você não tem permissão para acessar esta conta."
+    });
+
+    return false;
+  }
+
+  return true;
 };
 
 // Valida os dados do usuário.
@@ -29,7 +41,6 @@ const validarDadosUsuario = (dados, exigirSenha = true) => {
     return false;
   }
 
-  // Verifica os limites definidos na tabela do banco.
   if (
     nome.trim().length > 100 ||
     email.trim().length > 100 ||
@@ -38,17 +49,14 @@ const validarDadosUsuario = (dados, exigirSenha = true) => {
     return false;
   }
 
-  // Verifica o formato do e-mail.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return false;
   }
 
-  // Exige senha no cadastro.
   if (exigirSenha && typeof senha !== "string") {
     return false;
   }
 
-  // Valida a senha quando ela for obrigatória ou informada.
   if (
     (exigirSenha || senha !== undefined) &&
     (typeof senha !== "string" || senha.length < 8)
@@ -57,49 +65,6 @@ const validarDadosUsuario = (dados, exigirSenha = true) => {
   }
 
   return true;
-};
-
-// Gera um hash seguro para a senha.
-const gerarHashSenha = async (senha) => {
-  const salt = randomBytes(16).toString("hex");
-
-  const hash = await scryptAsync(senha, salt, 64);
-
-  return `scrypt$${salt}$${hash.toString("hex")}`;
-};
-
-// Confere se a senha informada corresponde ao hash armazenado.
-const verificarSenha = async (senha, senhaArmazenada) => {
-  // Verifica se o hash armazenado é um texto.
-  if (typeof senhaArmazenada !== "string") {
-    return false;
-  }
-
-  const partes = senhaArmazenada.split("$");
-
-  // Verifica a estrutura do hash.
-  if (
-    partes.length !== 3 ||
-    partes[0] !== "scrypt" ||
-    !/^[a-f0-9]{32}$/i.test(partes[1]) ||
-    !/^[a-f0-9]{128}$/i.test(partes[2])
-  ) {
-    return false;
-  }
-
-  const salt = partes[1];
-  const hashArmazenado = Buffer.from(partes[2], "hex");
-
-  const hashInformado = await scryptAsync(
-    senha,
-    salt,
-    64
-  );
-
-  return timingSafeEqual(
-    hashArmazenado,
-    hashInformado
-  );
 };
 
 // Lista todos os usuários.
@@ -126,6 +91,10 @@ const buscarUsuarioPorId = async (req, res) => {
       return res.status(400).json({
         mensagem: "ID inválido."
       });
+    }
+
+    if (!verificarDonoDaConta(req, res, id)) {
+      return;
     }
 
     const usuario = await usuarioModel.buscarUsuarioPorId(Number(id));
@@ -169,7 +138,7 @@ const cadastrarUsuario = async (req, res) => {
       });
     }
 
-    const senhaHash = await gerarHashSenha(senha);
+    const senhaHash = await criptografarSenha(senha);
 
     const id = await usuarioModel.cadastrarUsuario(
       nome.trim(),
@@ -234,8 +203,26 @@ const loginUsuario = async (req, res) => {
       });
     }
 
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({
+        mensagem: "Configuração de autenticação indisponível."
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id_usuario: usuario.id_usuario,
+        email: usuario.email
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "2h"
+      }
+    );
+
     return res.status(200).json({
       mensagem: "Login realizado com sucesso.",
+      token,
       usuario: {
         id_usuario: usuario.id_usuario,
         nome: usuario.nome,
@@ -263,6 +250,10 @@ const atualizarUsuario = async (req, res) => {
       });
     }
 
+    if (!verificarDonoDaConta(req, res, id)) {
+      return;
+    }
+
     if (!validarDadosUsuario(req.body, false)) {
       return res.status(400).json({
         mensagem: "Informe nome, e-mail e telefone válidos. Se informar uma nova senha, ela deve ter pelo menos 8 caracteres."
@@ -274,7 +265,6 @@ const atualizarUsuario = async (req, res) => {
     const emailFormatado = email.trim().toLowerCase();
     const usuarioId = Number(id);
 
-    // Verifica se o usuário existe.
     const usuarioAtual = await usuarioModel.buscarUsuarioPorId(usuarioId);
 
     if (!usuarioAtual) {
@@ -283,7 +273,6 @@ const atualizarUsuario = async (req, res) => {
       });
     }
 
-    // Verifica se o e-mail já pertence a outro usuário.
     const usuarioComEmail = await usuarioModel.buscarUsuarioPorEmail(
       emailFormatado
     );
@@ -297,9 +286,8 @@ const atualizarUsuario = async (req, res) => {
       });
     }
 
-    // Gera um novo hash somente se uma senha foi enviada.
     const senhaHash = senha
-      ? await gerarHashSenha(senha)
+      ? await criptografarSenha(senha)
       : null;
 
     const resultado = await usuarioModel.atualizarUsuario(
@@ -343,6 +331,10 @@ const excluirUsuario = async (req, res) => {
       return res.status(400).json({
         mensagem: "ID inválido."
       });
+    }
+
+    if (!verificarDonoDaConta(req, res, id)) {
+      return;
     }
 
     const resultado = await usuarioModel.excluirUsuario(Number(id));
