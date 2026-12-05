@@ -13,11 +13,11 @@ const listarEstabelecimentos = async () => {
 // Busca um estabelecimento pelo ID.
 const buscarEstabelecimentoPorId = async (id) => {
   const [resultado] = await con.query(
-    "SELECT * FROM estabelecimento WHERE id_estabelecimento = ?", 
+    "SELECT * FROM estabelecimento WHERE id_estabelecimento = ?",
     [id]
   );
 
-  return resultado[0];
+  return resultado[0] || null;
 };
 
 // Cadastra um novo estabelecimento.
@@ -42,7 +42,19 @@ const atualizarEstabelecimento = async (id, nome, endereco, telefone) => {
     [nome, endereco, telefone, id]
   );
 
-  return resultado;
+  if (resultado.affectedRows === 0) {
+    const estabelecimento = await buscarEstabelecimentoPorId(id);
+
+    return {
+      resultado,
+      existe: !!estabelecimento
+    };
+  }
+
+  return {
+    resultado,
+    existe: true
+  };
 };
 
 // Exclui um estabelecimento.
