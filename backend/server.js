@@ -10,28 +10,36 @@ const { testarConexao, con } = require("./src/config/database");
 // Define a porta do servidor.
 const PORT = process.env.PORT || 3000;
 
-// Criamos a função para iniciar o servidor.
+// Cria a função para iniciar o servidor.
 const iniciarServidor = async () => {
   try {
-    // Testamos a conexão com o MySQL.
+    // Testa a conexão com o MySQL.
     await testarConexao();
 
-    // Iniciamos o servidor somente após a conexão.
+    // Inicia o servidor somente após a conexão.
     app.listen(PORT, () => {
       console.log(`Servidor rodando na porta ${PORT}`);
     });
 
   } catch (erro) {
-    // Exibimos o erro caso a conexão falhe.
+    // Exibe o erro caso a conexão falhe.
     console.error("Não foi possível iniciar o servidor.");
+    console.error("Motivo:", erro.message);
 
-    // Encerramos o pool de conexões.
-    await con.end();
+    try {
+      // Tenta encerrar o pool de conexões.
+      await con.end();
 
-    // Encerramos a aplicação.
+      console.log("Pool de conexões encerrado.");
+    } catch (erroConexao) {
+      // Exibe um erro caso o encerramento do pool falhe.
+      console.error("Erro ao encerrar o pool:", erroConexao.message);
+    }
+
+    // Encerra a aplicação mesmo se o pool falhar ao fechar.
     process.exit(1);
   }
 };
 
-// Executamos a função para iniciar o servidor.
+// Executa a função para iniciar o servidor.
 iniciarServidor();

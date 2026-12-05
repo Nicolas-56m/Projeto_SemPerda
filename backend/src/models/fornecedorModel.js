@@ -17,7 +17,7 @@ const buscarFornecedorPorId = async (id) => {
         [id]
     );
 
-    return resultado[0];
+    return resultado[0] || null;
 };
 
 // Cadastra um novo fornecedor.
@@ -42,7 +42,19 @@ const atualizarFornecedor = async (id, nome, telefone, endereco_local) => {
         [nome, telefone, endereco_local, id]
     );
 
-    return resultado;
+    if (resultado.affectedRows === 0) {
+        const fornecedor = await buscarFornecedorPorId(id);
+
+        return {
+            resultado,
+            existe: !!fornecedor
+        };
+    }
+
+    return {
+        resultado,
+        existe: true
+    };
 };
 
 // Exclui um fornecedor.

@@ -1,14 +1,26 @@
-// Importa as todas as funções do categoriaModel.
+// Importa as funções do Model de categorias.
 const categoriaModel = require("../models/categoriaModel");
 
-// Lista todas as categorias do categoriaModel.
+// Valida se um ID é um número inteiro positivo.
+const validarId = (id) => {
+  return (
+    id !== null &&
+    id !== undefined &&
+    String(id).trim() !== "" &&
+    Number.isSafeInteger(Number(id)) &&
+    Number(id) > 0
+  );
+};
+
+// Lista todas as categorias.
 const listarCategorias = async (req, res) => {
   try {
     const categorias = await categoriaModel.listarCategorias();
 
     return res.status(200).json(categorias);
+
   } catch (erro) {
-    console.error("Erro ao listar as categorias:", erro.message);
+    console.error("Erro ao listar categorias:", erro.message);
 
     return res.status(500).json({
       mensagem: "Erro interno ao listar as categorias."
@@ -19,27 +31,26 @@ const listarCategorias = async (req, res) => {
 // Busca uma categoria pelo ID.
 const buscarCategoriaPorId = async (req, res) => {
   try {
-    const id = Number(req.params.id);
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    if (!validarId(req.params.id)) {
       return res.status(400).json({
-        mensagem: " O ID da categoria está inválido!"
+        mensagem: "O ID da categoria é inválido."
       });
     }
- 
-    // Busca uma categoria no banco pelo id, espera o resultado e salva em categoria
+
+    const id = Number(req.params.id);
+
     const categoria = await categoriaModel.buscarCategoriaPorId(id);
 
     if (!categoria) {
       return res.status(404).json({
-        mensagem: "A Categoria desejada não foi encontrada."
+        mensagem: "A categoria desejada não foi encontrada."
       });
     }
 
     return res.status(200).json(categoria);
 
   } catch (erro) {
-    console.error("Erro ao buscar a categoria:", erro.message);
+    console.error("Erro ao buscar categoria:", erro.message);
 
     return res.status(500).json({
       mensagem: "Erro interno ao buscar categoria."
@@ -47,11 +58,12 @@ const buscarCategoriaPorId = async (req, res) => {
   }
 };
 
-// Cadastra uma nova categoria no Banco de Dados.
+// Cadastra uma nova categoria.
 const cadastrarCategoria = async (req, res) => {
   try {
-    const { nome, descricao } = req.body;
+    const { nome, descricao } = req.body || {};
 
+    // Valida o nome.
     if (typeof nome !== "string" || !nome.trim()) {
       return res.status(400).json({
         mensagem: "O nome da categoria é obrigatório."
@@ -64,6 +76,7 @@ const cadastrarCategoria = async (req, res) => {
       });
     }
 
+    // Valida a descrição.
     if (
       descricao !== undefined &&
       descricao !== null &&
@@ -93,18 +106,19 @@ const cadastrarCategoria = async (req, res) => {
   }
 };
 
-// Atualiza uma categoria já existente.
+// Atualiza uma categoria existente.
 const atualizarCategoria = async (req, res) => {
   try {
-    const id = Number(req.params.id);
-    const { nome, descricao } = req.body;
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    if (!validarId(req.params.id)) {
       return res.status(400).json({
-        mensagem: "O ID da categoria inválido."
+        mensagem: "O ID da categoria é inválido."
       });
     }
 
+    const id = Number(req.params.id);
+    const { nome, descricao } = req.body || {};
+
+    // Valida o nome.
     if (typeof nome !== "string" || !nome.trim()) {
       return res.status(400).json({
         mensagem: "O nome da categoria é obrigatório."
@@ -117,6 +131,7 @@ const atualizarCategoria = async (req, res) => {
       });
     }
 
+    // Valida a descrição.
     if (
       descricao !== undefined &&
       descricao !== null &&
@@ -127,13 +142,15 @@ const atualizarCategoria = async (req, res) => {
       });
     }
 
+    // Atualiza a categoria no banco.
     const resultado = await categoriaModel.atualizarCategoria(
       id,
       nome.trim(),
       descricao?.trim() || null
     );
 
-    if (resultado.affectedRows === 0) {
+    // Verifica se a categoria existe.
+    if (!resultado.existe) {
       return res.status(404).json({
         mensagem: "Categoria não encontrada."
       });
@@ -152,16 +169,16 @@ const atualizarCategoria = async (req, res) => {
   }
 };
 
-// Exclui uma categoria já existente.
+// Exclui uma categoria existente.
 const excluirCategoria = async (req, res) => {
   try {
-    const id = Number(req.params.id);
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    if (!validarId(req.params.id)) {
       return res.status(400).json({
-        mensagem: "O ID da categoria inválido."
+        mensagem: "O ID da categoria é inválido."
       });
     }
+
+    const id = Number(req.params.id);
 
     const resultado = await categoriaModel.excluirCategoria(id);
 
@@ -178,7 +195,11 @@ const excluirCategoria = async (req, res) => {
   } catch (erro) {
     console.error("Erro ao excluir categoria:", erro.message);
 
-    if (erro.code === "ER_ROW_IS_REFERENCED_2") {
+    // Trata erros de relacionamento com produtos.
+    if (
+      erro.code === "ER_ROW_IS_REFERENCED_2" ||
+      erro.code === "ER_ROW_IS_REFERENCED"
+    ) {
       return res.status(409).json({
         mensagem: "Não é possível excluir esta categoria porque existem produtos vinculados a ela."
       });

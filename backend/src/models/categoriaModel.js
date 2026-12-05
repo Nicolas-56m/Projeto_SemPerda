@@ -3,7 +3,7 @@ const { con } = require("../config/database");
 
 // Lista todas as categorias cadastradas.
 const listarCategorias = async () => {
-  const [resultado] =  await con.query(
+  const [resultado] = await con.query(
     "SELECT * FROM categoria ORDER BY id_categoria DESC"
   );
 
@@ -17,7 +17,7 @@ const buscarCategoriaPorId = async (id) => {
     [id]
   );
 
-  return resultado[0];
+  return resultado[0] || null;
 };
 
 // Cadastra uma nova categoria.
@@ -41,7 +41,21 @@ const atualizarCategoria = async (id, nome, descricao) => {
     [nome, descricao, id]
   );
 
-  return resultado;
+  // Se nenhuma linha foi alterada, verifica se a categoria existe.
+  if (resultado.affectedRows === 0) {
+    const categoria = await buscarCategoriaPorId(id);
+
+    return {
+      resultado,
+      existe: !!categoria
+    };
+  }
+
+  // Se houve alteração, a categoria certamente existe.
+  return {
+    resultado,
+    existe: true
+  };
 };
 
 // Exclui uma categoria.
