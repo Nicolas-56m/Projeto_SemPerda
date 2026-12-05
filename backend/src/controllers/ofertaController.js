@@ -1,14 +1,25 @@
-// Importamos as funções do Model de ofertas.
+// Importa as funções do Model de ofertas.
 const ofertaModel = require("../models/ofertaModel");
 
-// Criamos a função para validar os dados da oferta.
+// Valida se um ID é um número inteiro positivo.
+const validarId = (id) => {
+  return (
+    id !== null &&
+    id !== undefined &&
+    String(id).trim() !== "" &&
+    Number.isSafeInteger(Number(id)) &&
+    Number(id) > 0
+  );
+};
+
+// Valida os dados da oferta.
 const validarOferta = async (oferta) => {
-  // Verificamos se os dados recebidos são válidos.
+  // Verifica se os dados recebidos são válidos.
   if (!oferta || typeof oferta !== "object" || Array.isArray(oferta)) {
     return "Envie os dados da oferta em um formato válido.";
   }
 
-  // Verificamos se os campos obrigatórios foram preenchidos.
+  // Verifica se os campos obrigatórios foram preenchidos.
   if (
     oferta.id_produto == null ||
     oferta.preco_promocional == null ||
@@ -18,15 +29,12 @@ const validarOferta = async (oferta) => {
     return "Preencha todos os campos obrigatórios.";
   }
 
-  // Verificamos se o ID do produto é válido.
-  if (
-    !Number.isSafeInteger(Number(oferta.id_produto)) ||
-    Number(oferta.id_produto) <= 0
-  ) {
+  // Valida o ID do produto.
+  if (!validarId(oferta.id_produto)) {
     return "O ID do produto deve ser um número inteiro positivo.";
   }
 
-  // Verificamos se o preço promocional é válido.
+  // Valida o preço promocional.
   if (
     !/^\d+(\.\d{1,2})?$/.test(String(oferta.preco_promocional)) ||
     !Number.isFinite(Number(oferta.preco_promocional)) ||
@@ -36,7 +44,7 @@ const validarOferta = async (oferta) => {
     return "O preço promocional deve ser positivo e ter até duas casas decimais.";
   }
 
-  // Verificamos se o percentual de desconto é válido.
+  // Valida o percentual de desconto.
   if (
     oferta.percentual_desconto != null &&
     (
@@ -49,7 +57,7 @@ const validarOferta = async (oferta) => {
     return "O desconto deve estar entre 0 e 100 e ter até duas casas decimais.";
   }
 
-  // Verificamos se as datas possuem o formato correto.
+  // Verifica o formato das datas.
   if (
     typeof oferta.data_inicio !== "string" ||
     typeof oferta.data_fim !== "string" ||
@@ -59,7 +67,7 @@ const validarOferta = async (oferta) => {
     return "Informe datas válidas no formato AAAA-MM-DD.";
   }
 
-  // Verificamos se as datas realmente existem.
+  // Verifica se as datas realmente existem.
   const dataInicio = new Date(`${oferta.data_inicio}T00:00:00Z`);
   const dataFim = new Date(`${oferta.data_fim}T00:00:00Z`);
 
@@ -72,14 +80,15 @@ const validarOferta = async (oferta) => {
     return "Informe datas válidas no formato AAAA-MM-DD.";
   }
 
-  // Verificamos se a data final não é anterior à inicial.
+  // Verifica se a data final não é anterior à inicial.
   if (dataFim < dataInicio) {
     return "A data final não pode ser anterior à data inicial.";
   }
 
-  // Verificamos se o status pertence às opções permitidas.
+  // Define os status permitidos.
   const statusPermitidos = ["Ativa", "Encerrada", "Cancelada"];
 
+  // Valida o status informado.
   if (
     oferta.status != null &&
     !statusPermitidos.includes(oferta.status)
@@ -87,48 +96,45 @@ const validarOferta = async (oferta) => {
     return "O status deve ser Ativa, Encerrada ou Cancelada.";
   }
 
-  // Buscamos o produto relacionado à oferta.
+  // Busca o produto relacionado à oferta.
   const produto = await ofertaModel.buscarProdutoPorId(
     Number(oferta.id_produto)
   );
 
-  // Verificamos se o produto existe.
+  // Verifica se o produto existe.
   if (!produto) {
     return "O produto informado não existe.";
   }
 
-  // Verificamos se o preço promocional é menor que o original.
+  // Converte os preços para números.
   const precoOriginal = Number(produto.preco_original);
   const precoPromocional = Number(oferta.preco_promocional);
 
+  // Verifica se o preço promocional é menor que o original.
   if (precoPromocional >= precoOriginal) {
     return "O preço promocional deve ser menor que o preço original.";
   }
 
-  // Verificamos se o percentual informado corresponde ao desconto.
+  // Verifica se o percentual corresponde ao desconto calculado.
   if (oferta.percentual_desconto != null) {
     const descontoCalculado = Math.round(
       ((precoOriginal - precoPromocional) / precoOriginal) * 10000
     ) / 100;
 
-    if (
-      Number(oferta.percentual_desconto) !== descontoCalculado
-    ) {
+    if (Number(oferta.percentual_desconto) !== descontoCalculado) {
       return "O percentual de desconto não corresponde aos preços informados.";
     }
   }
 
-  // Retornamos null quando todos os dados são válidos.
+  // Retorna null quando todos os dados são válidos.
   return null;
 };
 
-// Criamos a função para listar ofertas.
+// Lista todas as ofertas.
 const listarOfertas = async (req, res) => {
   try {
-    // Chamamos a função do Model.
     const ofertas = await ofertaModel.listarOfertas();
 
-    // Retornamos as ofertas em formato JSON.
     return res.status(200).json(ofertas);
 
   } catch (erro) {
@@ -140,13 +146,12 @@ const listarOfertas = async (req, res) => {
   }
 };
 
-// Criamos a função para cadastrar ofertas.
+// Cadastra uma nova oferta.
 const cadastrarOferta = async (req, res) => {
   try {
-    // Recebemos os dados enviados pelo usuário.
     const oferta = req.body;
 
-    // Validamos os dados da oferta.
+    // Valida os dados recebidos.
     const erroValidacao = await validarOferta(oferta);
 
     if (erroValidacao) {
@@ -155,10 +160,9 @@ const cadastrarOferta = async (req, res) => {
       });
     }
 
-    // Chamamos a função de cadastro do Model.
+    // Cadastra a oferta no banco.
     const resultado = await ofertaModel.cadastrarOferta(oferta);
 
-    // Retornamos uma mensagem de sucesso.
     return res.status(201).json({
       mensagem: "Oferta cadastrada com sucesso!",
       id_oferta: resultado.insertId
@@ -167,7 +171,7 @@ const cadastrarOferta = async (req, res) => {
   } catch (erro) {
     console.error("Erro ao cadastrar oferta:", erro);
 
-    // Tratamos erros de chave estrangeira.
+    // Trata erros de chave estrangeira.
     if (erro.code === "ER_NO_REFERENCED_ROW_2") {
       return res.status(400).json({
         mensagem: "O produto informado não existe."
@@ -180,23 +184,20 @@ const cadastrarOferta = async (req, res) => {
   }
 };
 
-// Criamos a função para atualizar ofertas.
+// Atualiza uma oferta.
 const atualizarOferta = async (req, res) => {
   try {
-    // Recebemos o ID pela URL.
-    const id = Number(req.params.id);
-
-    // Verificamos se o ID é válido.
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    // Recebe e valida o ID pela URL.
+    if (!validarId(req.params.id)) {
       return res.status(400).json({
         mensagem: "Informe um ID de oferta válido."
       });
     }
 
-    // Recebemos os novos dados da oferta.
+    const id = Number(req.params.id);
     const oferta = req.body;
 
-    // Validamos os dados da oferta.
+    // Valida os dados da oferta.
     const erroValidacao = await validarOferta(oferta);
 
     if (erroValidacao) {
@@ -205,17 +206,16 @@ const atualizarOferta = async (req, res) => {
       });
     }
 
-    // Chamamos a função de atualização do Model.
+    // Atualiza a oferta no banco.
     const resultado = await ofertaModel.atualizarOferta(id, oferta);
 
-    // Verificamos se a oferta existe.
+    // Verifica se a oferta existe.
     if (!resultado.existe) {
       return res.status(404).json({
         mensagem: "Oferta não encontrada."
       });
     }
 
-    // Retornamos uma mensagem de sucesso.
     return res.status(200).json({
       mensagem: "Oferta atualizada com sucesso!"
     });
@@ -223,7 +223,7 @@ const atualizarOferta = async (req, res) => {
   } catch (erro) {
     console.error("Erro ao atualizar oferta:", erro);
 
-    // Tratamos erros de chave estrangeira.
+    // Trata erros de chave estrangeira.
     if (erro.code === "ER_NO_REFERENCED_ROW_2") {
       return res.status(400).json({
         mensagem: "O produto informado não existe."
@@ -236,30 +236,28 @@ const atualizarOferta = async (req, res) => {
   }
 };
 
-// Criamos a função para excluir ofertas.
+// Exclui uma oferta.
 const excluirOferta = async (req, res) => {
   try {
-    // Recebemos o ID pela URL.
-    const id = Number(req.params.id);
-
-    // Verificamos se o ID é válido.
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    // Recebe e valida o ID pela URL.
+    if (!validarId(req.params.id)) {
       return res.status(400).json({
         mensagem: "Informe um ID de oferta válido."
       });
     }
 
-    // Chamamos a função de exclusão do Model.
+    const id = Number(req.params.id);
+
+    // Exclui a oferta do banco.
     const resultado = await ofertaModel.excluirOferta(id);
 
-    // Verificamos se alguma oferta foi excluída.
+    // Verifica se alguma oferta foi excluída.
     if (resultado.affectedRows === 0) {
       return res.status(404).json({
         mensagem: "Oferta não encontrada."
       });
     }
 
-    // Retornamos uma mensagem de sucesso.
     return res.status(200).json({
       mensagem: "Oferta excluída com sucesso!"
     });
@@ -273,7 +271,7 @@ const excluirOferta = async (req, res) => {
   }
 };
 
-// Exportamos as funções para as rotas utilizarem.
+// Exporta as funções para as rotas utilizarem.
 module.exports = {
   listarOfertas,
   cadastrarOferta,
