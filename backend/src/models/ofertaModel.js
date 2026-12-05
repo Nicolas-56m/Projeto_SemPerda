@@ -1,7 +1,7 @@
-// Importamos a conexão com o MySQL.
+// Importa a conexão com o MySQL.
 const { con } = require("../config/database");
 
-// Criamos a função para listar ofertas.
+// Lista todas as ofertas.
 const listarOfertas = async () => {
   const [ofertas] = await con.query(
     `SELECT o.*, p.nome AS produto
@@ -10,11 +10,10 @@ const listarOfertas = async () => {
     ORDER BY o.id_oferta DESC`
   );
 
-  // Retornamos as ofertas encontradas.
   return ofertas;
 };
 
-// Criamos a função para buscar um produto pelo ID.
+// Busca um produto pelo ID.
 const buscarProdutoPorId = async (id) => {
   const [produtos] = await con.query(
     `SELECT id_produto, preco_original
@@ -24,11 +23,10 @@ const buscarProdutoPorId = async (id) => {
     [id]
   );
 
-  // Retornamos o produto encontrado ou null.
   return produtos[0] || null;
 };
 
-// Criamos a função para cadastrar ofertas.
+// Cadastra uma nova oferta.
 const cadastrarOferta = async (oferta) => {
   const {
     id_produto,
@@ -39,7 +37,6 @@ const cadastrarOferta = async (oferta) => {
     status
   } = oferta;
 
-  // Inserimos a oferta no banco de dados.
   const [resultado] = await con.query(
     `INSERT INTO oferta
     (id_produto, percentual_desconto, preco_promocional, data_inicio, data_fim, status)
@@ -54,11 +51,10 @@ const cadastrarOferta = async (oferta) => {
     ]
   );
 
-  // Retornamos o resultado da inserção.
   return resultado;
 };
 
-// Criamos a função para atualizar ofertas.
+// Atualiza uma oferta.
 const atualizarOferta = async (id, oferta) => {
   const {
     id_produto,
@@ -69,7 +65,6 @@ const atualizarOferta = async (id, oferta) => {
     status
   } = oferta;
 
-  // Atualizamos os dados da oferta no banco.
   const [resultado] = await con.query(
     `UPDATE oferta SET
     id_produto = ?,
@@ -90,34 +85,40 @@ const atualizarOferta = async (id, oferta) => {
     ]
   );
 
-  // Verificamos se a oferta existe.
-  const [ofertas] = await con.query(
-    `SELECT id_oferta
-    FROM oferta
-    WHERE id_oferta = ?
-    LIMIT 1`,
-    [id]
-  );
+  // Se nenhuma linha foi alterada, verifica se a oferta existe.
+  if (resultado.affectedRows === 0) {
+    const [ofertas] = await con.query(
+      `SELECT id_oferta
+      FROM oferta
+      WHERE id_oferta = ?
+      LIMIT 1`,
+      [id]
+    );
 
-  // Retornamos o resultado da atualização.
+    return {
+      resultado,
+      existe: ofertas.length > 0
+    };
+  }
+
+  // Se houve alteração, a oferta certamente existe.
   return {
     resultado,
-    existe: ofertas.length > 0
+    existe: true
   };
 };
 
-// Criamos a função para excluir ofertas.
+// Exclui uma oferta.
 const excluirOferta = async (id) => {
   const [resultado] = await con.query(
     "DELETE FROM oferta WHERE id_oferta = ?",
     [id]
   );
 
-  // Retornamos o resultado da exclusão.
   return resultado;
 };
 
-// Exportamos as funções para o Controller utilizar.
+// Exporta as funções para o Controller utilizar.
 module.exports = {
   listarOfertas,
   buscarProdutoPorId,
