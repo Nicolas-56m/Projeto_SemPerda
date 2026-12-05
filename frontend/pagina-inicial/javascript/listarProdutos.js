@@ -1,419 +1,191 @@
+const API_URL = "http://localhost:3000/produtos";
+
+// Elementos da listagem.
 const listaProdutos = document.getElementById("listaProdutos");
 const pesquisaProduto = document.getElementById("pesquisaProduto");
 const totalProdutos = document.getElementById("totalProdutos");
 
-// Elementos do formulário.
+// Elementos da edição.
 const formularioEdicao = document.getElementById("formularioEdicao");
 const formEditarProduto = document.getElementById("formEditarProduto");
-
-const editarCodigo = document.getElementById("editarCodigo");
-const editarDescricao = document.getElementById("editarDescricao");
-const editarCusto = document.getElementById("editarCusto");
-const editarVenda = document.getElementById("editarVenda");
-const editarUnidade = document.getElementById("editarUnidade");
 const botaoCancelar = document.getElementById("botaoCancelar");
 
-// Guarda o código do produto que está sendo editado.
-let codigoProdutoEditando = null;
+let produtos = [];
 
-
-// Recupera os produtos salvos no localStorage.
-function obterProdutos() {
-
+// Busca os produtos no backend.
+async function carregarProdutos() {
     try {
+        const resposta = await fetch(API_URL);
 
-        const produtos = JSON.parse(
-            localStorage.getItem("produtos") || "[]"
-        );
+        if (!resposta.ok) {
+            throw new Error("Erro ao carregar produtos.");
+        }
 
-        return Array.isArray(produtos) ? produtos : [];
+        produtos = await resposta.json();
 
-    } catch {
+        exibirProdutos(produtos);
 
-        return [];
-
+    } catch (erro) {
+        console.error("Erro ao buscar produtos:", erro);
+        listaProdutos.textContent = "Não foi possível carregar os produtos.";
     }
-
 }
-
-
-// Formata os valores para moeda brasileira.
-function formatarMoeda(valor) {
-
-    return Number(valor).toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL"
-    });
-
-}
-
-
-// Cria uma célula da tabela.
-function criarCelula(valor) {
-
-    const td = document.createElement("td");
-
-    td.textContent = valor;
-
-    return td;
-
-}
-
 
 // Exibe os produtos na tabela.
-function mostrarProdutos(produtos = obterProdutos()) {
-
+function exibirProdutos(lista) {
     listaProdutos.innerHTML = "";
 
-    totalProdutos.textContent =
-        `Total de produtos: ${produtos.length}`;
+    totalProdutos.textContent = lista.length;
 
-    if (produtos.length === 0) {
-
-        const linha = document.createElement("tr");
-        const celula = document.createElement("td");
-
-        celula.colSpan = 7;
-        celula.textContent = "Nenhum produto cadastrado.";
-
-        linha.appendChild(celula);
-
-        listaProdutos.appendChild(linha);
-
+    if (lista.length === 0) {
+        listaProdutos.textContent = "Nenhum produto encontrado.";
         return;
-
     }
 
-
-    produtos.forEach(produto => {
-
+    lista.forEach(produto => {
         const linha = document.createElement("tr");
 
-        linha.appendChild(
-            criarCelula(produto.codigoBarras)
-        );
+        const campos = [
+            produto.id_produto,
+            produto.nome,
+            produto.quantidade,
+            produto.marca || "Não informada",
+            `R$ ${Number(produto.preco_original).toFixed(2)}`,
+            produto.data_validade
+        ];
 
-        linha.appendChild(
-            criarCelula(produto.descricaoProduto)
-        );
+        campos.forEach(valor => {
+            const coluna = document.createElement("td");
+            coluna.textContent = valor;
+            linha.appendChild(coluna);
+        });
 
-        linha.appendChild(
-            criarCelula(formatarMoeda(produto.precoCusto))
-        );
+        const colunaAcoes = document.createElement("td");
 
-        linha.appendChild(
-            criarCelula(formatarMoeda(produto.precoVenda))
-        );
-
-        linha.appendChild(
-            criarCelula(
-                Number(produto.margem).toLocaleString("pt-BR", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                }) + "%"
-            )
-        );
-
-        linha.appendChild(
-            criarCelula(produto.unidade)
-        );
-
-
-        // Coluna de ações.
-        const tdAcoes = document.createElement("td");
-
-        tdAcoes.classList.add("acoes");
-
-
-        // Botão editar.
         const botaoEditar = document.createElement("button");
-
         botaoEditar.textContent = "Editar";
+        botaoEditar.addEventListener("click", () => abrirEdicao(produto.id_produto));
 
-        botaoEditar.classList.add("botao-editar");
-
-        botaoEditar.type = "button";
-
-        botaoEditar.addEventListener("click", function() {
-
-            editarProduto(produto.codigoBarras);
-
-        });
-
-
-        // Botão excluir.
         const botaoExcluir = document.createElement("button");
-
         botaoExcluir.textContent = "Excluir";
+        botaoExcluir.addEventListener("click", () => excluirProduto(produto.id_produto));
 
-        botaoExcluir.classList.add("botao-excluir");
+        colunaAcoes.appendChild(botaoEditar);
+        colunaAcoes.appendChild(botaoExcluir);
 
-        botaoExcluir.type = "button";
-
-        botaoExcluir.addEventListener("click", function() {
-
-            excluirProduto(produto.codigoBarras);
-
-        });
-
-
-        tdAcoes.appendChild(botaoEditar);
-        tdAcoes.appendChild(botaoExcluir);
-
-        linha.appendChild(tdAcoes);
-
+        linha.appendChild(colunaAcoes);
         listaProdutos.appendChild(linha);
-
     });
-
 }
 
+// Pesquisa produtos pelo nome ou marca.
+pesquisaProduto.addEventListener("input", function () {
+    const pesquisa = pesquisaProduto.value.trim().toLowerCase();
 
-// Pesquisa por código de barras ou descrição.
-pesquisaProduto.addEventListener("input", function() {
+    const resultado = produtos.filter(produto =>
+        produto.nome.toLowerCase().includes(pesquisa) ||
+        (produto.marca || "").toLowerCase().includes(pesquisa)
+    );
 
-    atualizarLista();
-
+    exibirProdutos(resultado);
 });
-
 
 // Abre o formulário de edição.
-function editarProduto(codigo) {
+function abrirEdicao(id) {
+    const produto = produtos.find(item => item.id_produto === id);
 
-    const produtos = obterProdutos();
+    if (!produto) return;
 
-    const produto = produtos.find(p =>
-        String(p.codigoBarras) === String(codigo)
-    );
+    document.getElementById("editarCodigo").value = produto.id_produto;
+    document.getElementById("editarDescricao").value = produto.nome;
+    document.getElementById("editarCusto").value = produto.preco_original;
+    document.getElementById("editarVenda").value = produto.quantidade;
+    document.getElementById("editarUnidade").value = produto.marca || "";
 
-
-    if (!produto) {
-
-        alert("Produto não encontrado!");
-
-        return;
-
-    }
-
-
-    // Guarda o código original.
-    codigoProdutoEditando = produto.codigoBarras;
-
-
-    // Preenche os campos com os dados atuais.
-    editarCodigo.value = produto.codigoBarras;
-
-    editarDescricao.value = produto.descricaoProduto;
-
-    editarCusto.value = produto.precoCusto;
-
-    editarVenda.value = produto.precoVenda;
-
-    editarUnidade.value = produto.unidade;
-
-
-    // Mostra o formulário.
-    formularioEdicao.hidden = false;
-
-
-    // Sobe a página até o formulário.
-    formularioEdicao.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-    });
-
-
-    // Coloca o cursor na descrição.
-    editarDescricao.focus();
-
+    formularioEdicao.style.display = "block";
 }
 
+// Envia as alterações para o backend.
+formEditarProduto.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
 
-// Salva as alterações do produto.
-formEditarProduto.addEventListener("submit", function(event) {
+    const id = Number(document.getElementById("editarCodigo").value);
 
-    event.preventDefault();
+    const produtoOriginal = produtos.find(item => item.id_produto === id);
 
+    if (!produtoOriginal) return;
 
-    if (codigoProdutoEditando === null) {
+    const produtoAtualizado = {
+        id_estabelecimento: produtoOriginal.id_estabelecimento,
+        id_fornecedor: produtoOriginal.id_fornecedor,
+        id_categoria: produtoOriginal.id_categoria,
+        nome: document.getElementById("editarDescricao").value.trim(),
+        quantidade: Number(document.getElementById("editarVenda").value),
+        marca: document.getElementById("editarUnidade").value.trim(),
+        preco_original: document.getElementById("editarCusto").value,
+        data_validade: String(produtoOriginal.data_validade).slice(0, 10)
+    };
 
-        alert("Nenhum produto selecionado para edição!");
+    try {
+        const resposta = await fetch(`${API_URL}/${id}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(produtoAtualizado)
+        });
 
-        return;
+        const dados = await resposta.json();
 
+        if (!resposta.ok) {
+            alert(dados.mensagem || "Erro ao atualizar produto.");
+            return;
+        }
+
+        alert("Produto atualizado com sucesso!");
+
+        formularioEdicao.style.display = "none";
+        await carregarProdutos();
+
+    } catch (erro) {
+        console.error("Erro ao atualizar produto:", erro);
+        alert("Não foi possível conectar ao servidor.");
     }
-
-
-    const produtos = obterProdutos();
-
-
-    // Localiza o produto original.
-    const produto = produtos.find(p =>
-        String(p.codigoBarras) === String(codigoProdutoEditando)
-    );
-
-
-    if (!produto) {
-
-        alert("Produto não encontrado!");
-
-        fecharFormulario();
-
-        return;
-
-    }
-
-
-    // Recupera os novos dados.
-    const novaDescricao = editarDescricao.value.trim();
-
-    const novoCusto = Number(editarCusto.value);
-
-    const novaVenda = Number(editarVenda.value);
-
-    const novaUnidade = editarUnidade.value;
-
-
-    // Validação dos campos.
-    if (
-        !novaDescricao ||
-        !Number.isFinite(novoCusto) ||
-        !Number.isFinite(novaVenda) ||
-        novoCusto <= 0 ||
-        novaVenda <= 0 ||
-        !["UN", "KG", "LT"].includes(novaUnidade)
-    ) {
-
-        alert("Dados inválidos! Confira as informações.");
-
-        return;
-
-    }
-
-
-    // Calcula novamente a margem sobre o custo.
-    const novaMargem =
-        ((novaVenda - novoCusto) / novoCusto) * 100;
-
-
-    // Atualiza o produto.
-    produto.descricaoProduto = novaDescricao;
-
-    produto.precoCusto = novoCusto;
-
-    produto.precoVenda = novaVenda;
-
-    produto.margem = novaMargem;
-
-    produto.unidade = novaUnidade;
-
-
-    // Salva no localStorage.
-    localStorage.setItem(
-        "produtos",
-        JSON.stringify(produtos)
-    );
-
-
-    // Fecha o formulário.
-    fecharFormulario();
-
-
-    // Atualiza a tabela.
-    atualizarLista();
-
-
-    alert("Produto atualizado com sucesso!");
-
 });
 
-
-// Fecha o formulário de edição.
-function fecharFormulario() {
-
-    formularioEdicao.hidden = true;
-
+// Cancela a edição.
+botaoCancelar.addEventListener("click", function () {
+    formularioEdicao.style.display = "none";
     formEditarProduto.reset();
-
-    codigoProdutoEditando = null;
-
-}
-
-
-// Botão cancelar.
-botaoCancelar.addEventListener("click", function() {
-
-    fecharFormulario();
-
 });
 
+// Exclui um produto no backend.
+async function excluirProduto(id) {
+    const confirmar = confirm("Deseja realmente excluir este produto?");
 
-// Exclui um produto.
-function excluirProduto(codigo) {
+    if (!confirmar) return;
 
-    const confirmar = confirm(
-        "Deseja realmente excluir este produto?"
-    );
+    try {
+        const resposta = await fetch(`${API_URL}/${id}`, {
+            method: "DELETE"
+        });
 
-    if (!confirmar) {
+        const dados = await resposta.json();
 
-        return;
+        if (!resposta.ok) {
+            alert(dados.mensagem || "Erro ao excluir produto.");
+            return;
+        }
 
+        alert("Produto excluído com sucesso!");
+
+        await carregarProdutos();
+
+    } catch (erro) {
+        console.error("Erro ao excluir produto:", erro);
+        alert("Não foi possível conectar ao servidor.");
     }
-
-
-    let produtos = obterProdutos();
-
-    produtos = produtos.filter(produto =>
-        String(produto.codigoBarras) !== String(codigo)
-    );
-
-
-    localStorage.setItem(
-        "produtos",
-        JSON.stringify(produtos)
-    );
-
-
-    // Se o produto excluído estava sendo editado, fecha o formulário.
-    if (String(codigoProdutoEditando) === String(codigo)) {
-
-        fecharFormulario();
-
-    }
-
-
-    alert("Produto excluído com sucesso!");
-
-
-    atualizarLista();
-
 }
 
-
-// Atualiza a tabela respeitando a pesquisa.
-function atualizarLista() {
-
-    const pesquisa = pesquisaProduto.value.toLowerCase().trim();
-
-    const produtos = obterProdutos();
-
-    const produtosFiltrados = produtos.filter(produto => {
-
-        return String(produto.codigoBarras)
-            .toLowerCase()
-            .includes(pesquisa) ||
-
-            String(produto.descricaoProduto)
-            .toLowerCase()
-            .includes(pesquisa);
-
-    });
-
-
-    mostrarProdutos(produtosFiltrados);
-
-}
-
-// Carrega os produtos quando a página abre.
-mostrarProdutos();
+// Carrega os produtos ao abrir a página.
+carregarProdutos();
