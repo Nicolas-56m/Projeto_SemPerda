@@ -27,7 +27,8 @@ const buscarEstabelecimentoPorId = async (req, res) => {
       });
     }
 
-    const estabelecimento = await estabelecimentoModel.buscarEstabelecimentoPorId(id);
+    const estabelecimento =
+      await estabelecimentoModel.buscarEstabelecimentoPorId(id);
 
     if (!estabelecimento) {
       return res.status(404).json({
@@ -48,7 +49,7 @@ const buscarEstabelecimentoPorId = async (req, res) => {
 // Cadastra um novo estabelecimento.
 const cadastrarEstabelecimento = async (req, res) => {
   try {
-    const { nome, endereco, telefone } = req.body;
+    const { nome, endereco, telefone } = req.body || {};
 
     if (typeof nome !== "string" || !nome.trim()) {
       return res.status(400).json({
@@ -62,7 +63,11 @@ const cadastrarEstabelecimento = async (req, res) => {
       });
     }
 
-    if (endereco !== undefined && endereco !== null && typeof endereco !== "string") {
+    if (
+      endereco !== undefined &&
+      endereco !== null &&
+      typeof endereco !== "string"
+    ) {
       return res.status(400).json({
         mensagem: "O endereço deve ser um texto válido."
       });
@@ -74,7 +79,11 @@ const cadastrarEstabelecimento = async (req, res) => {
       });
     }
 
-    if (telefone !== undefined && telefone !== null && typeof telefone !== "string") {
+    if (
+      telefone !== undefined &&
+      telefone !== null &&
+      typeof telefone !== "string"
+    ) {
       return res.status(400).json({
         mensagem: "O telefone deve ser um texto válido."
       });
@@ -86,11 +95,12 @@ const cadastrarEstabelecimento = async (req, res) => {
       });
     }
 
-    const estabelecimento = await estabelecimentoModel.cadastrarEstabelecimento(
-      nome.trim(),
-      endereco?.trim() || null,
-      telefone?.trim() || null
-    );
+    const estabelecimento =
+      await estabelecimentoModel.cadastrarEstabelecimento(
+        nome.trim(),
+        endereco?.trim() || null,
+        telefone?.trim() || null
+      );
 
     return res.status(201).json({
       mensagem: "Estabelecimento cadastrado com sucesso!",
@@ -109,7 +119,7 @@ const cadastrarEstabelecimento = async (req, res) => {
 const atualizarEstabelecimento = async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { nome, endereco, telefone } = req.body;
+    const { nome, endereco, telefone } = req.body || {};
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({
@@ -129,7 +139,11 @@ const atualizarEstabelecimento = async (req, res) => {
       });
     }
 
-    if (endereco !== undefined && endereco !== null && typeof endereco !== "string") {
+    if (
+      endereco !== undefined &&
+      endereco !== null &&
+      typeof endereco !== "string"
+    ) {
       return res.status(400).json({
         mensagem: "O endereço deve ser um texto válido."
       });
@@ -141,7 +155,11 @@ const atualizarEstabelecimento = async (req, res) => {
       });
     }
 
-    if (telefone !== undefined && telefone !== null && typeof telefone !== "string") {
+    if (
+      telefone !== undefined &&
+      telefone !== null &&
+      typeof telefone !== "string"
+    ) {
       return res.status(400).json({
         mensagem: "O telefone deve ser um texto válido."
       });
@@ -153,14 +171,15 @@ const atualizarEstabelecimento = async (req, res) => {
       });
     }
 
-    const resultado = await estabelecimentoModel.atualizarEstabelecimento(
-      id,
-      nome.trim(),
-      endereco?.trim() || null,
-      telefone?.trim() || null
-    );
+    const resultado =
+      await estabelecimentoModel.atualizarEstabelecimento(
+        id,
+        nome.trim(),
+        endereco?.trim() || null,
+        telefone?.trim() || null
+      );
 
-    if (resultado.affectedRows === 0) {
+    if (!resultado.existe) {
       return res.status(404).json({
         mensagem: "Estabelecimento não encontrado."
       });
@@ -189,7 +208,8 @@ const excluirEstabelecimento = async (req, res) => {
       });
     }
 
-    const resultado = await estabelecimentoModel.excluirEstabelecimento(id);
+    const resultado =
+      await estabelecimentoModel.excluirEstabelecimento(id);
 
     if (resultado.affectedRows === 0) {
       return res.status(404).json({
@@ -203,7 +223,10 @@ const excluirEstabelecimento = async (req, res) => {
   } catch (erro) {
     console.error("Erro ao excluir estabelecimento:", erro.message);
 
-    if (erro.code === "ER_ROW_IS_REFERENCED_2") {
+    if (
+      erro.code === "ER_ROW_IS_REFERENCED_2" ||
+      erro.code === "ER_ROW_IS_REFERENCED"
+    ) {
       return res.status(409).json({
         mensagem: "Não é possível excluir este estabelecimento porque existem produtos vinculados a ele."
       });
