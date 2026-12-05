@@ -6,23 +6,26 @@ const router = express.Router();
 // Importa as funções do Controller de usuários.
 const usuarioController = require("../controllers/usuarioController");
 
-// Lista todos os usuários.
-router.get("/", usuarioController.listarUsuarios);
+// Importa o middleware de autenticação.
+const autenticar = require("../middlewares/autenticacao");
 
-// Realiza o login.
+// Realiza o login (não exige autenticação).
 router.post("/login", usuarioController.loginUsuario);
 
-// Busca um usuário pelo ID.
-router.get("/:id", usuarioController.buscarUsuarioPorId);
-
-// Cadastra um novo usuário.
+// Cadastra um novo usuário (não exige autenticação).
 router.post("/", usuarioController.cadastrarUsuario);
 
-// Atualiza os dados de um usuário.
-router.put("/:id", usuarioController.atualizarUsuario);
+// Lista todos os usuários (exige autenticação).
+router.get("/", autenticar, usuarioController.listarUsuarios);
 
-// Exclui um usuário.
-router.delete("/:id", usuarioController.excluirUsuario);
+// Busca um usuário pelo ID (exige autenticação).
+router.get("/:id", autenticar, usuarioController.buscarUsuarioPorId);
+
+// Atualiza os dados de um usuário (exige autenticação).
+router.put("/:id", autenticar, usuarioController.atualizarUsuario);
+
+// Exclui um usuário (exige autenticação).
+router.delete("/:id", autenticar, usuarioController.excluirUsuario);
 
 // Exporta as rotas.
 module.exports = router;
