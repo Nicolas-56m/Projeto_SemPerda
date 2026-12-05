@@ -48,7 +48,7 @@ const buscarFornecedorPorId = async (req, res) => {
 // Cadastra um novo fornecedor.
 const cadastrarFornecedor = async (req, res) => {
     try {
-        const { nome, telefone, endereco_local } = req.body;
+        const { nome, telefone, endereco_local } = req.body || {};
 
         if (typeof nome !== "string" || !nome.trim()) {
             return res.status(400).json({
@@ -125,20 +125,11 @@ const cadastrarFornecedor = async (req, res) => {
 const atualizarFornecedor = async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const { nome, telefone, endereco_local } = req.body;
+        const { nome, telefone, endereco_local } = req.body || {};
 
         if (!Number.isSafeInteger(id) || id <= 0) {
             return res.status(400).json({
                 mensagem: "ID do fornecedor inválido."
-            });
-        }
-
-        // Verifica se o fornecedor existe.
-        const fornecedorExistente = await fornecedorModel.buscarFornecedorPorId(id);
-
-        if (!fornecedorExistente) {
-            return res.status(404).json({
-                mensagem: "Fornecedor não encontrado."
             });
         }
 
@@ -194,12 +185,18 @@ const atualizarFornecedor = async (req, res) => {
             });
         }
 
-        await fornecedorModel.atualizarFornecedor(
+        const resultado = await fornecedorModel.atualizarFornecedor(
             id,
             nome.trim(),
             telefone?.trim() || null,
             endereco_local?.trim() || null
         );
+
+        if (!resultado.existe) {
+            return res.status(404).json({
+                mensagem: "Fornecedor não encontrado."
+            });
+        }
 
         return res.status(200).json({
             mensagem: "Fornecedor atualizado com sucesso!"
@@ -238,7 +235,10 @@ const excluirFornecedor = async (req, res) => {
     } catch (erro) {
         console.error("Erro ao excluir fornecedor:", erro.message);
 
-        if (erro.code === "ER_ROW_IS_REFERENCED_2") {
+        if (
+            erro.code === "ER_ROW_IS_REFERENCED_2" ||
+            erro.code === "ER_ROW_IS_REFERENCED"
+        ) {
             return res.status(409).json({
                 mensagem: "Não é possível excluir este fornecedor porque existem produtos vinculados a ele."
             });
